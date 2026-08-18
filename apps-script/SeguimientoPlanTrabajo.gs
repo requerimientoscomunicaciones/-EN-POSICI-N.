@@ -223,21 +223,36 @@ function _acum_(agg, sub, comp, mes, cumple) {
   bucket.prog += 1;
 }
 
-/** Determina si una celda genera alerta y de qué tipo/prioridad. */
+/**
+ * Determina si una celda genera alerta y de qué tipo/prioridad.
+ * Estados que son incumplimiento o ejecución sin finalizar (No ejecutada,
+ * Parcial, Reprogramada) alertan en CUALQUIER mes. Una "Programada" solo
+ * alerta cuando su mes ya venció. Todos estos estados ya bajan el promedio
+ * (Parcial cuenta 0.5; No ejecutada / Reprogramada / Programada cuentan 0).
+ */
 function _evaluarAlerta_(estadoKey, mes, mesActual, criticidad) {
   const critAlta = /alta/i.test(criticidad);
+  const prioMedia = critAlta ? 'Alta' : 'Media';
 
-  if (estadoKey === 'NO_EJECUTADA' && (mesActual === 0 || mes <= mesActual)) {
-    return { tipo: 'No ejecutada (incumplida)', prioridad: 'Crítica' };
+  switch (estadoKey) {
+    case 'NO_EJECUTADA':
+      return { tipo: 'No ejecutada (incumplida)', prioridad: 'Crítica' };
+
+    case 'PARCIAL':
+      return { tipo: 'Parcial (no finalizó su ejecución)', prioridad: critAlta ? 'Alta' : 'Media' };
+
+    case 'REPROGRAMADA':
+      return { tipo: 'Reprogramada (verificar cumplimiento)', prioridad: prioMedia };
+
+    case 'PROGRAMADA':
+      if (CONFIG.ALERTA_PROGRAMADA_VENCIDA && mesActual > 0 && mes < mesActual) {
+        return { tipo: 'Programada vencida (pendiente)', prioridad: prioMedia };
+      }
+      return null;
+
+    default:
+      return null;
   }
-  if (estadoKey === 'REPROGRAMADA' && (mesActual === 0 || mes <= mesActual)) {
-    return { tipo: 'Reprogramada (verificar)', prioridad: critAlta ? 'Alta' : 'Media' };
-  }
-  if (CONFIG.ALERTA_PROGRAMADA_VENCIDA && estadoKey === 'PROGRAMADA'
-      && mesActual > 0 && mes < mesActual) {
-    return { tipo: 'Programada vencida (pendiente)', prioridad: critAlta ? 'Alta' : 'Media' };
-  }
-  return null;
 }
 
 /* ==========================================================================
